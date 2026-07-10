@@ -2,11 +2,14 @@ import * as THREE from 'three';
 import { makeNoise2D, hash2 } from './noise.js';
 import { BLOCK_TILES, TILES } from './textures.js';
 
-export const CHUNK = 16, HEIGHT = 64, WATER_LEVEL = 11;
+export const CHUNK = 16, HEIGHT = 64, WATER_LEVEL = 12;
+
+export const SPAWN = { x: 8.5, z: 18.5 };
 
 export const B = {
   AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, WATER: 5,
-  LOG: 6, LEAVES: 7, SNOW: 8, BRICK: 9, PLANKS: 10, FLOWER: 11, RHODO: 12
+  LOG: 6, LEAVES: 7, SNOW: 8, BRICK: 9, PLANKS: 10, FLOWER: 11, RHODO: 12,
+  BAMBOO: 13, CLAY: 14, GRAVEL: 15, ICE: 16
 };
 
 const FACE_UV = [[0, 0], [1, 0], [0, 1], [1, 1]];
@@ -29,29 +32,38 @@ export class World {
     this.radius = radius;
     this.chunks = new Map();
     this.hNoise = makeNoise2D(1337);
+    this.dNoise = makeNoise2D(22071);
     this.mNoise = makeNoise2D(9001);
     this.tNoise = makeNoise2D(4242);
+    this.lNoise = makeNoise2D(55523);
   }
 
   heightAt(wx, wz) {
-    const h1 = this.hNoise(wx * 0.012, wz * 0.012, 4);
-    const m = this.mNoise(wx * 0.004, wz * 0.004, 5);
-    let hf = 6 + h1 * 14;
-    if (m > 0.55) hf += Math.pow((m - 0.55) / 0.45, 1.6) * 46;
-    let h = Math.floor(hf);
-    if (h > 13 && h < 32) h -= h % 2; // terraced hillsides, khet-style
-    return Math.min(HEIGHT - 8, h);
+    const n = this.hNoise(wx * 0.012, wz * 0.012, 4);
+    let h = 8 + n * 18;
+    const detail = this.dNoise(wx * 0.05, wz * 0.05, 2);
+    h += (detail - 0.5) * 5;
+    const m = this.mNoise(wx * 0.008, wz * 0.008, 5);
+    if (m > 0.55) h += Math.pow((m - 0.55) / 0.45, 1.8) * 44;
+    const lake = this.lNoise(wx * 0.015, wz * 0.015, 3);
+    if (lake < 0.33) {
+      const depth = (0.33 - lake) / 0.33;
+      h -= depth * depth * 15;
+    }
+    let hf = Math.floor(h);
+    if (hf > 14 && hf < 34) hf -= hf % 2;
+    return Math.max(2, Math.min(HEIGHT - 8, hf));
   }
 
-  tempAt(wx, wz) { return this.tNoise(wx * 0.003, wz * 0.003, 3); }
+  tempAt(wx, wz) { return this.tNoise(wx * 0.005, wz * 0.005, 3); }
 
   biomeAt(wx, wz) {
     const h = this.heightAt(wx, wz);
     const t = this.tempAt(wx, wz);
-    if (h >= 36) return 'himal';
-    if (t > 0.62 && h <= WATER_LEVEL + 5) return 'mustang';
+    if (h >= 38) return 'himal';
+    if (t > 0.58 && h <= WATER_LEVEL + 8) return 'mustang';
     if (h <= WATER_LEVEL + 1) return 'tal';
-    if (t < 0.40) return 'chitwan';
+    if (t < 0.42) return 'chitwan';
     return 'pahad';
   }
 
@@ -86,16 +98,23 @@ export class World {
         if (y < h - 3) id = B.STONE;
         else if (y < h) {
           id = biome === 'mustang' ? B.SAND
-            : (biome === 'himal' && h > 32 ? B.STONE : B.DIRT);
+            : (biome === 'himal' && h > 36 ? B.STONE : B.DIRT);
         } else {
           if (h <= WATER_LEVEL + 1) id = B.SAND;
-          else if (biome === 'himal' && h >= 34) id = B.SNOW;
+          else if (biome === 'himal' && h >= 38) id = B.SNOW;
           else if (biome === 'mustang') id = B.SAND;
+          else if (biome === 'chitwan' && hash2(wx * 5 + 3, wz * 5 + 7) < 0.04) id = B.GRAVEL;
           else id = B.GRASS;
         }
         data[idx(x, y, z)] = id;
       }
+      // Clay deposits near water
+      if (h <= WATER_LEVEL + 2 && h > WATER_LEVEL - 1 && hash2(wx + 5, wz + 9) < 0.08)
+        data[idx(x, h, z)] = B.CLAY;
       for (let y = h + 1; y <= WATER_LEVEL; y++) data[idx(x, y, z)] = B.WATER;
+      // Ice on high-altitude water surfaces (frozen tarns)
+      if (h === WATER_LEVEL && biome === 'himal')
+        data[idx(x, h + 1, z)] = B.ICE;
     }
 
     // Trees (kept inside chunk bounds). Pahad hills grow flowering rhododendron.
@@ -128,6 +147,19 @@ export class World {
       if ((biome !== 'pahad' && biome !== 'chitwan') || h + 1 >= HEIGHT) continue;
       if (data[idx(x, h, z)] !== B.GRASS || data[idx(x, h + 1, z)] !== B.AIR) continue;
       if (hash2(wx * 3 + 11, wz * 3 + 29) < 0.035) data[idx(x, h + 1, z)] = B.FLOWER;
+    }
+
+    // Bamboo groves in the Chitwan jungle — tall thin stalks in clusters.
+    for (let z = 1; z < CHUNK - 1; z++) for (let x = 1; x < CHUNK - 1; x++) {
+      const wx = cx * CHUNK + x, wz = cz * CHUNK + z;
+      const h = heights[x + z * CHUNK];
+      const biome = biomes[x + z * CHUNK];
+      if (biome !== 'chitwan' || h + 6 >= HEIGHT) continue;
+      if (data[idx(x, h, z)] !== B.GRASS || data[idx(x, h + 1, z)] !== B.AIR) continue;
+      if (hash2(wx * 7 + 41, wz * 7 + 53) < 0.018) {
+        const bh = 3 + (Math.floor(hash2(wx + 13, wz + 29) * 10000) % 3);
+        for (let i = 1; i <= bh; i++) put(x, h + i, z, B.BAMBOO);
+      }
     }
 
     // Stupa shrine at spawn (chunk 0,0).
@@ -178,7 +210,7 @@ export class World {
 
   isSolid(wx, wy, wz) {
     const b = this.getBlock(wx, wy, wz);
-    return b !== B.AIR && b !== B.WATER && b !== B.FLOWER;
+    return b !== B.AIR && b !== B.WATER && b !== B.FLOWER && b !== B.BAMBOO;
   }
 
   setBlock(wx, wy, wz, id) {
@@ -215,18 +247,19 @@ export class World {
 
     const occl = (x, y, z) => {
       const b = this.getBlock(x, y, z);
-      return b !== B.AIR && b !== B.WATER && b !== B.FLOWER;
+      return b !== B.AIR && b !== B.WATER && b !== B.FLOWER && b !== B.BAMBOO;
     };
 
     for (let y = 0; y < HEIGHT; y++) for (let z = 0; z < CHUNK; z++) for (let x = 0; x < CHUNK; x++) {
       const id = c.data[x + z * CHUNK + y * CHUNK * CHUNK];
       if (id === B.AIR) continue;
 
-      if (id === B.FLOWER) {
+      if (id === B.FLOWER || id === B.BAMBOO) {
         const tile = BLOCK_TILES[id][1];
+        const w = id === B.BAMBOO ? 0.07 : 0.15;
         const quads = [
-          [[0.15,0,0.15],[0.85,0,0.85],[0.15,1,0.15],[0.85,1,0.85]],
-          [[0.85,0,0.15],[0.15,0,0.85],[0.85,1,0.15],[0.15,1,0.85]]
+          [[w,0,w],[1-w,0,1-w],[w,1,w],[1-w,1,1-w]],
+          [[1-w,0,w],[w,0,1-w],[1-w,1,w],[w,1,1-w]]
         ];
         for (const q of quads) {
           const base = fpos.length / 3;
@@ -248,7 +281,7 @@ export class World {
         const face = FACES[f];
         const nx0 = ox + x + face.dir[0], ny0 = y + face.dir[1], nz0 = oz + z + face.dir[2];
         const nb = this.getBlock(nx0, ny0, nz0);
-        if (isWater) { if (nb !== B.AIR && nb !== B.FLOWER) continue; }
+        if (isWater) { if (nb !== B.AIR && nb !== B.FLOWER && nb !== B.BAMBOO) continue; }
         else if (nb !== B.AIR && nb !== B.WATER && nb !== B.FLOWER) continue;
         const tile = f === 2 ? tiles[0] : f === 3 ? tiles[2] : tiles[1];
         const P = isWater ? wpos : pos, N = isWater ? wnor : nor;

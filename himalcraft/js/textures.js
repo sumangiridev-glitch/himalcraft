@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 
-export const TILE = 16, TILES = 14;
+export const TILE = 16, TILES = 18;
 
 // Tiles: 0 grass top, 1 grass side, 2 dirt, 3 stone, 4 sand, 5 water,
 //        6 log side, 7 log top, 8 leaves, 9 snow, 10 brick, 11 planks,
-//        12 laligurans flower (alpha), 13 rhododendron leaves
+//        12 laligurans flower (alpha), 13 rhododendron leaves,
+//        14 bamboo (alpha), 15 clay, 16 gravel, 17 ice
 // Per block id: [top, side, bottom]
 export const BLOCK_TILES = {
   1: [0, 1, 2],    // grass
@@ -18,7 +19,11 @@ export const BLOCK_TILES = {
   9: [10, 10, 10], // brick
   10: [11, 11, 11],// planks
   11: [12, 12, 12],// laligurans flower (cross plant)
-  12: [13, 13, 13] // rhododendron leaves
+  12: [13, 13, 13],// rhododendron leaves
+  13: [14, 14, 14],// bamboo (cross plant)
+  14: [15, 15, 15],// clay
+  15: [16, 16, 16],// gravel
+  16: [17, 17, 17] // ice
 };
 
 function rng(seed) {
@@ -85,6 +90,36 @@ export function createAtlas() {
     const n = v(r, 40);
     if (r() < 0.16) return [208 + n * 0.3, 64 + n * 0.3, 96 + n * 0.3];
     return [44 + n * 0.5, 98 + n, 42 + n * 0.5];
+  });
+  // Bamboo: green segmented stalk with nodes, alpha background.
+  paint(14, (x, y, r) => {
+    const cx = 7.5, cw = 2.2;
+    if (Math.abs(x - cx) <= cw) {
+      const n = v(r, 16);
+      const node = (y % 5 === 0);
+      if (node) return [120 + n, 158 + n, 70 + n * 0.5];
+      return [132 + n, 178 + n, 82 + n * 0.5];
+    }
+    return [0, 0, 0, 0];
+  });
+  // Clay: pale grey-tan with subtle mottling.
+  paint(15, (x, y, r) => {
+    const n = v(r, 14);
+    const mottle = r() < 0.15 ? -18 : 0;
+    return [196 + n + mottle, 178 + n + mottle, 160 + n + mottle];
+  });
+  // Gravel: mixed small stones in greys and tans.
+  paint(16, (x, y, r) => {
+    const n = v(r, 26);
+    const stone = r() < 0.4 ? [128 + n, 124 + n, 120 + n] : [170 + n, 162 + n, 150 + n];
+    const dark = (x * 3 + y * 5) % 7 === 0 ? -20 : 0;
+    return [stone[0] + dark, stone[1] + dark, stone[2] + dark];
+  });
+  // Ice: translucent pale blue-white with crystalline cracks.
+  paint(17, (x, y, r) => {
+    const n = v(r, 12);
+    const crack = (x + y) % 6 === 0 || (x * 2 - y) % 9 === 0;
+    return crack ? [210 + n, 232 + n, 248 + n] : [178 + n, 214 + n, 240 + n];
   });
 
   atlasCanvas = c;

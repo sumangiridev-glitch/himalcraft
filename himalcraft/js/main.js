@@ -19,11 +19,13 @@ const REGIONS = {
   pahad: '\u092a\u094b\u0916\u0930\u093e \u0909\u092a\u0924\u094d\u092f\u0915\u093e \u00b7 Pokhara Valley'
 };
 const BLOCK_NAMES = {
-  [B.DIRT]: '\u092e\u093e\u091f\u094b \u00b7 Dirt', [B.STONE]: '\u0922\u0941\u0919\u094d\u0917\u093e \u00b7 Stone',
+  [B.GRASS]: '\u0918\u093e\u0938 \u00b7 Grass', [B.DIRT]: '\u092e\u093e\u091f\u094b \u00b7 Dirt', [B.STONE]: '\u0922\u0941\u0919\u094d\u0917\u093e \u00b7 Stone',
   [B.SAND]: '\u092c\u093e\u0932\u0941\u0935\u093e \u00b7 Sand', [B.LOG]: '\u0915\u093e\u0920 \u00b7 Log',
   [B.PLANKS]: '\u092b\u0932\u094d\u092f\u093e\u0915 \u00b7 Planks', [B.BRICK]: '\u0907\u0901\u091f\u093e \u00b7 Brick',
   [B.SNOW]: '\u0939\u093f\u0909\u0901 \u00b7 Snow', [B.RHODO]: '\u0917\u0941\u0930\u093e\u0901\u0938 \u00b7 Rhododendron',
-  [B.FLOWER]: '\u0932\u093e\u0932\u0940\u0917\u0941\u0930\u093e\u0901\u0938 \u00b7 Laligurans'
+  [B.FLOWER]: '\u0932\u093e\u0932\u0940\u0917\u0941\u0930\u093e\u0901\u0938 \u00b7 Laligurans',
+  [B.BAMBOO]: '\u092c\u093e\u0901\u0938 \u00b7 Bamboo', [B.CLAY]: '\u092e\u093e\u091f\u094b \u00b7 Clay',
+  [B.GRAVEL]: '\u0917\u093f\u091f\u094d\u091f\u0940 \u00b7 Gravel', [B.ICE]: '\u0939\u093f\u092e \u00b7 Ice'
 };
 const TOASTS = [
   '\u091f\u093e\u0922\u093e\u0915\u094b \u0917\u093e\u0909\u0901\u092c\u093e\u091f \u092e\u0903\u092e\u0903\u0915\u094b \u092c\u093e\u0938\u094d\u0928\u093e \u0906\u092f\u094b\u2026 the smell of momo drifts from a village',
@@ -74,8 +76,9 @@ const floraMat = new THREE.MeshLambertMaterial({
 const world = new World(scene, opaqueMat, waterMat, floraMat, 4);
 
 // --- Player ---
-const spawnH = Math.max(world.heightAt(8, 18), WATER_LEVEL) + 2;
-const player = new Player(world, new THREE.Vector3(8.5, spawnH, 18.5));
+const SPAWN_X = 8.5, SPAWN_Z = 18.5;
+const spawnH = Math.max(world.heightAt(Math.floor(SPAWN_X), Math.floor(SPAWN_Z)), WATER_LEVEL) + 2;
+const player = new Player(world, new THREE.Vector3(SPAWN_X, spawnH, SPAWN_Z));
 world.prime(player.pos.x, player.pos.z);
 
 // --- Sky: stars, sun, moon, clouds ---
@@ -164,7 +167,7 @@ function setMusicLabel(on) {
 }
 setMusicLabel(true);
 
-const HOTBAR = [B.DIRT, B.STONE, B.SAND, B.LOG, B.PLANKS, B.BRICK, B.SNOW, B.RHODO, B.FLOWER];
+const HOTBAR = [B.GRASS, B.DIRT, B.STONE, B.SAND, B.LOG, B.PLANKS, B.BRICK, B.SNOW, B.FLOWER];
 let slot = 0;
 const slotEls = HOTBAR.map((id, i) => {
   const el = document.createElement('div');

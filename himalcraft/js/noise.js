@@ -1,10 +1,10 @@
 // Deterministic 2D value noise with fractal Brownian motion.
 export function makeNoise2D(seed = 1337) {
   function hash(x, y) {
-    let h = (x * 374761393 + y * 668265263 + seed * 144665) | 0;
-    h = ((h ^ (h >> 13)) * 1274126177) | 0;
-    h = h ^ (h >> 16);
-    return (h >>> 0) / 4294967295;
+    let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(seed, 144665);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h = Math.imul(h ^ (h >>> 16), 2246822519);
+    return ((h ^ (h >>> 15)) >>> 0) / 4294967295;
   }
   function smooth(t) { return t * t * (3 - 2 * t); }
   function noise(x, y) {
@@ -28,7 +28,8 @@ export function makeNoise2D(seed = 1337) {
 
 // Deterministic per-position hash in 0..1 (for trees, decorations).
 export function hash2(x, z) {
-  let h = ((x * 73856093) ^ (z * 19349663)) | 0;
-  h = ((h ^ (h >> 13)) * 1274126177) | 0;
-  return ((h ^ (h >> 16)) >>> 0) / 4294967295;
+  let h = Math.imul(x | 0, 73856093) ^ Math.imul(z | 0, 19349663);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h = Math.imul(h ^ (h >>> 16), 2246822519);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967295;
 }
