@@ -9,7 +9,7 @@ export const SPAWN = { x: 8.5, z: 18.5 };
 export const B = {
   AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, WATER: 5,
   LOG: 6, LEAVES: 7, SNOW: 8, BRICK: 9, PLANKS: 10, FLOWER: 11, RHODO: 12,
-  BAMBOO: 13, CLAY: 14, GRAVEL: 15, ICE: 16
+  BAMBOO: 13, CLAY: 14, GRAVEL: 15, ICE: 16, PRAYER_FLAG: 17
 };
 
 const FACE_UV = [[0, 0], [1, 0], [0, 1], [1, 1]];
@@ -175,6 +175,14 @@ export class World {
       put(8, h + 4, 8, B.SNOW);
       put(8, h + 5, 8, B.LOG);
       put(8, h + 6, 8, B.LOG);
+      // Prayer flag poles — four cardinal compass points around the stupa
+      const flagPoles = [[8, 13], [3, 8], [8, 3], [13, 8]];
+      for (const [px, pz] of flagPoles) {
+        const ph = this.heightAt(px, pz);
+        for (let i = 1; i <= 5; i++) put(px, ph + i, pz, B.LOG);
+        put(px, ph + 6, pz, B.PRAYER_FLAG);
+        put(px, ph + 5, pz, B.PRAYER_FLAG);
+      }
     }
 
     // A small Newari-style brick house with stepped pagoda roof (chunk 0,1).
@@ -210,7 +218,7 @@ export class World {
 
   isSolid(wx, wy, wz) {
     const b = this.getBlock(wx, wy, wz);
-    return b !== B.AIR && b !== B.WATER && b !== B.FLOWER && b !== B.BAMBOO;
+    return b !== B.AIR && b !== B.WATER && b !== B.FLOWER && b !== B.BAMBOO && b !== B.PRAYER_FLAG;
   }
 
   setBlock(wx, wy, wz, id) {
@@ -247,16 +255,16 @@ export class World {
 
     const occl = (x, y, z) => {
       const b = this.getBlock(x, y, z);
-      return b !== B.AIR && b !== B.WATER && b !== B.FLOWER && b !== B.BAMBOO;
+      return b !== B.AIR && b !== B.WATER && b !== B.FLOWER && b !== B.BAMBOO && b !== B.PRAYER_FLAG;
     };
 
     for (let y = 0; y < HEIGHT; y++) for (let z = 0; z < CHUNK; z++) for (let x = 0; x < CHUNK; x++) {
       const id = c.data[x + z * CHUNK + y * CHUNK * CHUNK];
       if (id === B.AIR) continue;
 
-      if (id === B.FLOWER || id === B.BAMBOO) {
+      if (id === B.FLOWER || id === B.BAMBOO || id === B.PRAYER_FLAG) {
         const tile = BLOCK_TILES[id][1];
-        const w = id === B.BAMBOO ? 0.07 : 0.15;
+        const w = id === B.BAMBOO ? 0.07 : id === B.PRAYER_FLAG ? 0.05 : 0.15;
         const quads = [
           [[w,0,w],[1-w,0,1-w],[w,1,w],[1-w,1,1-w]],
           [[1-w,0,w],[w,0,1-w],[1-w,1,w],[w,1,1-w]]
@@ -281,7 +289,7 @@ export class World {
         const face = FACES[f];
         const nx0 = ox + x + face.dir[0], ny0 = y + face.dir[1], nz0 = oz + z + face.dir[2];
         const nb = this.getBlock(nx0, ny0, nz0);
-        if (isWater) { if (nb !== B.AIR && nb !== B.FLOWER && nb !== B.BAMBOO) continue; }
+        if (isWater) { if (nb !== B.AIR && nb !== B.FLOWER && nb !== B.BAMBOO && nb !== B.PRAYER_FLAG) continue; }
         else if (nb !== B.AIR && nb !== B.WATER && nb !== B.FLOWER) continue;
         const tile = f === 2 ? tiles[0] : f === 3 ? tiles[2] : tiles[1];
         const P = isWater ? wpos : pos, N = isWater ? wnor : nor;

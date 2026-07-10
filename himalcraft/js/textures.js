@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export const TILE = 16, TILES = 18;
+export const TILE = 16, TILES = 19;
 
 // Tiles: 0 grass top, 1 grass side, 2 dirt, 3 stone, 4 sand, 5 water,
 //        6 log side, 7 log top, 8 leaves, 9 snow, 10 brick, 11 planks,
@@ -23,7 +23,8 @@ export const BLOCK_TILES = {
   13: [14, 14, 14],// bamboo (cross plant)
   14: [15, 15, 15],// clay
   15: [16, 16, 16],// gravel
-  16: [17, 17, 17] // ice
+  16: [17, 17, 17], // ice
+  17: [18, 18, 18]  // prayer flag (cross plant, colorful)
 };
 
 function rng(seed) {
@@ -120,6 +121,22 @@ export function createAtlas() {
     const n = v(r, 12);
     const crack = (x + y) % 6 === 0 || (x * 2 - y) % 9 === 0;
     return crack ? [210 + n, 232 + n, 248 + n] : [178 + n, 214 + n, 240 + n];
+  });
+  // Prayer flag: small rectangular flags strung diagonally, alpha background.
+  // Five traditional colors: blue (sky), white (air), red (fire), green (water), yellow (earth).
+  paint(18, (x, y, r) => {
+    const flagColors = [[60, 130, 200], [240, 240, 240], [210, 60, 50], [60, 160, 70], [230, 200, 60]];
+    // String runs diagonally
+    const onString = Math.abs((x + y) - 15) <= 1;
+    if (onString) return [200, 200, 200];
+    // Flags hang below the string in segments
+    const seg = Math.floor(x / 4);
+    if (seg >= 0 && seg < 4 && y > 15 - x + 2 && y < 15 - x + 7) {
+      const c = flagColors[seg % 5];
+      const n = v(r, 14);
+      return [c[0] + n, c[1] + n, c[2] + n];
+    }
+    return [0, 0, 0, 0];
   });
 
   atlasCanvas = c;

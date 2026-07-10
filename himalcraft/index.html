@@ -3,121 +3,675 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>हिमालक्राफ्ट · HimalCraft</title>
+<title>HimalCraft</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #0b1026;
-    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
-  canvas { display: block; }
+/* ===== RESET ===== */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+canvas { display: block; }
 
-  #overlay { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center;
-    justify-content: center; background: rgba(8, 12, 30, 0.72); backdrop-filter: blur(10px);
-    cursor: pointer; }
-  .card { max-width: 540px; width: 92%; padding: 36px 40px; border-radius: 22px;
-    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.15);
-    color: #eef2ff; text-align: center; box-shadow: 0 24px 80px rgba(0,0,0,0.45); }
-  .card h1 { font-size: 34px; letter-spacing: 0.5px; margin-bottom: 4px; }
-  .card .sub { color: #a9b6d8; font-size: 15px; margin-bottom: 22px; }
-  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; text-align: left;
-    font-size: 13.5px; color: #c9d4ee; margin: 0 auto 22px; max-width: 420px; }
-  .controls b { color: #fff; font-weight: 600; }
-  .play { display: inline-block; padding: 12px 34px; border-radius: 999px; font-size: 16px;
-    font-weight: 600; color: #101530; background: linear-gradient(135deg, #ffd166, #ff7b54);
-    box-shadow: 0 8px 26px rgba(255,150,80,0.35); }
-  .hint { margin-top: 14px; font-size: 12px; color: #8593b8; }
+/* ===== MINECRAFT FONT FACE (pixel font via CSS) ===== */
+@font-face {
+  font-family: 'MCFont';
+  src: url('https://fonts.gstatic.com/s/pressstart2p/v14/e3t4euO8T-267oIAQAu6jDQyK3nVivM.woff2') format('woff2');
+}
 
-  #hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; display: none; }
-  #hud svg, #region svg, #clock svg { vertical-align: -2px; margin-right: 5px; }
-  #crosshair { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px;
-    transform: translate(-50%, -50%); }
-  #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255,255,255,0.85);
-    border-radius: 2px; }
-  #crosshair::before { left: 50%; top: 0; width: 2px; height: 100%; transform: translateX(-50%); }
-  #crosshair::after { top: 50%; left: 0; height: 2px; width: 100%; transform: translateY(-50%); }
+/* ===== DIRT BACKGROUND PATTERN ===== */
+#menu-bg {
+  position: fixed; inset: 0; z-index: 10;
+  background-color: #2a1a0e;
+  background-image: repeating-conic-gradient(
+    rgba(0,0,0,0.25) 0% 25%, transparent 0% 50%
+  );
+  background-size: 32px 32px;
+  image-rendering: pixelated;
+}
+#menu-bg::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 0%, rgba(0,0,0,0) 0%, rgba(0,0,0,0.65) 100%);
+  pointer-events: none;
+}
 
-  #region { position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
-    padding: 8px 20px; border-radius: 999px; background: rgba(10,14,32,0.55);
-    backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.12);
-    color: #f2f5ff; font-size: 14px; font-weight: 500; white-space: nowrap; }
-  #clock { position: absolute; top: 18px; right: 18px; padding: 7px 16px; border-radius: 12px;
-    background: rgba(10,14,32,0.55); backdrop-filter: blur(8px);
-    border: 1px solid rgba(255,255,255,0.12); color: #dfe6fa; font-size: 13px; }
-  #coords { position: absolute; top: 18px; left: 18px; padding: 7px 14px; border-radius: 12px;
-    background: rgba(10,14,32,0.45); color: #9fb0d8; font-size: 12px;
-    font-variant-numeric: tabular-nums; }
+/* ===== PANORAMA BEHIND MENU ===== */
+#panorama {
+  position: fixed; inset: 0; z-index: 8;
+  background: linear-gradient(180deg, #4a7fa5 0%, #7db3d4 40%, #a8c8de 60%, #d4e8f0 80%, #1a1a1a 100%);
+  overflow: hidden;
+}
+#panorama::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.2) 50%, rgba(0,0,0,0.5) 100%);
+}
+/* Minecraft-style mountain silhouettes */
+#panorama .mtn {
+  position: absolute; bottom: 28%; width: 100%; height: 55%;
+  clip-path: polygon(
+    0% 100%, 3% 55%, 7% 42%, 11% 30%, 16% 18%, 19% 28%, 23% 15%, 27% 5%,
+    31% 18%, 34% 30%, 38% 20%, 42% 8%, 45% 22%, 49% 35%, 52% 18%,
+    56% 5%, 60% 20%, 63% 32%, 67% 15%, 71% 3%, 75% 18%, 78% 32%,
+    82% 22%, 86% 10%, 90% 25%, 94% 38%, 97% 50%, 100% 60%, 100% 100%
+  );
+  background: linear-gradient(180deg, #d6e8f0 0%, #b8d4e8 30%, #8ab4cc 60%, #5a8aaa 100%);
+}
+#panorama .mtn2 {
+  position: absolute; bottom: 20%; width: 100%; height: 40%;
+  clip-path: polygon(
+    0% 100%, 5% 62%, 10% 48%, 15% 60%, 20% 42%, 26% 28%, 30% 42%,
+    35% 55%, 40% 38%, 45% 52%, 50% 35%, 55% 50%, 60% 62%, 65% 45%,
+    70% 58%, 75% 38%, 80% 52%, 85% 65%, 90% 50%, 95% 62%, 100% 70%, 100% 100%
+  );
+  background: linear-gradient(180deg, #7aa888 0%, #5a8a68 50%, #3a6a48 100%);
+}
+#panorama .ground {
+  position: absolute; bottom: 0; width: 100%; height: 22%;
+  background: linear-gradient(180deg, #4a7040 0%, #2a4a28 60%, #1a3018 100%);
+}
 
-  #hotbar { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
-    display: flex; gap: 6px; padding: 8px; border-radius: 16px;
-    background: rgba(10,14,32,0.55); backdrop-filter: blur(8px);
-    border: 1px solid rgba(255,255,255,0.12); }
-  .slot { width: 52px; height: 52px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.14);
-    background-size: cover; background-color: rgba(20,26,52,0.6);
-    image-rendering: pixelated; position: relative; transition: all .12s; }
-  .slot.sel { border-color: #ffd166; transform: translateY(-4px);
-    box-shadow: 0 6px 18px rgba(255,209,102,0.35); }
-  .slot span { position: absolute; top: 2px; left: 5px; font-size: 10px; color: rgba(255,255,255,0.75);
-    text-shadow: 0 1px 2px #000; }
-  #itemname { position: absolute; bottom: 92px; left: 50%; transform: translateX(-50%);
-    color: #fff; font-size: 14px; font-weight: 500; text-shadow: 0 2px 6px rgba(0,0,0,0.8);
-    opacity: 0; transition: opacity .3s; }
-  #itemname.show { opacity: 1; }
+/* ===== MAIN MENU OVERLAY ===== */
+#menu {
+  position: fixed; inset: 0; z-index: 20;
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: flex-start; padding-top: 60px;
+  font-family: 'MCFont', monospace;
+  image-rendering: pixelated;
+}
 
-  #toast { position: absolute; bottom: 110px; left: 50%; transform: translateX(-50%);
-    max-width: 70%; padding: 10px 22px; border-radius: 999px; background: rgba(10,14,32,0.6);
-    backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.12); color: #ffe9c9;
-    font-size: 13.5px; text-align: center; opacity: 0; transition: opacity .6s; }
-  #toast.show { opacity: 1; }
+/* ===== TITLE LOGO ===== */
+.mc-title {
+  position: relative; margin-bottom: 8px; text-align: center;
+}
+.mc-title .logo-text {
+  font-family: 'MCFont', monospace;
+  font-size: clamp(36px, 7vw, 68px);
+  color: #ffff55;
+  text-shadow:
+    3px 3px 0 #3f3f00,
+    -2px -2px 0 #808000,
+    2px -2px 0 #808000,
+    -2px 2px 0 #808000;
+  letter-spacing: 2px;
+  display: block;
+  line-height: 1;
+  animation: titleFloat 3s ease-in-out infinite;
+  image-rendering: pixelated;
+}
+.mc-title .logo-sub {
+  font-family: 'MCFont', monospace;
+  font-size: clamp(9px, 1.8vw, 14px);
+  color: #aaffaa;
+  text-shadow: 1px 1px 0 #005500;
+  display: block;
+  margin-top: 6px;
+  letter-spacing: 1px;
+}
+.mc-title .edition-badge {
+  position: absolute; right: -10px; bottom: -6px;
+  font-family: 'MCFont', monospace;
+  font-size: clamp(7px, 1.2vw, 10px);
+  color: #55ffff;
+  text-shadow: 1px 1px 0 #005555;
+  transform: rotate(-15deg);
+  animation: editionPulse 1.4s ease-in-out infinite;
+  white-space: nowrap;
+}
+@keyframes titleFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes editionPulse {
+  0%, 100% { transform: rotate(-15deg) scale(1); }
+  50% { transform: rotate(-15deg) scale(1.08); }
+}
 
-  #music { position: absolute; bottom: 18px; right: 18px; padding: 7px 14px; border-radius: 12px;
-    background: rgba(10,14,32,0.5); color: #9fb0d8; font-size: 12px; }
-  #music svg { vertical-align: -2px; margin-right: 4px; }
-  #watertint { position: fixed; inset: 0; z-index: 5; pointer-events: none;
-    background: rgba(20, 80, 160, 0.35); display: none; }
+/* ===== SPLASH TEXT ===== */
+.mc-splash {
+  font-family: 'MCFont', monospace;
+  font-size: clamp(8px, 1.4vw, 11px);
+  color: #ffff55;
+  text-shadow: 1px 1px 0 #888800;
+  margin-bottom: 32px;
+  text-align: center;
+  animation: splashBounce 0.7s ease-in-out infinite alternate;
+}
+@keyframes splashBounce {
+  from { transform: scale(1); }
+  to { transform: scale(1.06); }
+}
+
+/* ===== MENU BUTTONS ===== */
+.mc-btn-group {
+  display: flex; flex-direction: column; gap: 5px; width: 100%;
+  max-width: 400px; align-items: center;
+}
+.mc-btn {
+  width: 100%; max-width: 360px; height: 40px;
+  font-family: 'MCFont', monospace;
+  font-size: clamp(9px, 1.8vw, 14px);
+  color: #e0e0e0;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  border: none; outline: none;
+  background-color: #555555;
+  background-image: linear-gradient(
+    180deg,
+    rgba(255,255,255,0.28) 0%,
+    rgba(255,255,255,0.10) 30%,
+    rgba(0,0,0,0.10) 70%,
+    rgba(0,0,0,0.28) 100%
+  );
+  box-shadow:
+    inset 2px 2px 0 rgba(255,255,255,0.35),
+    inset -2px -2px 0 rgba(0,0,0,0.45),
+    2px 2px 0 #222;
+  border-radius: 3px;
+  transition: background-color 0.05s, filter 0.05s;
+  text-shadow: 1px 1px 0 #333;
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+}
+.mc-btn:hover {
+  background-color: #7777cc;
+  color: #ffffaa;
+  box-shadow:
+    inset 2px 2px 0 rgba(255,255,255,0.45),
+    inset -2px -2px 0 rgba(0,0,0,0.5),
+    2px 2px 0 #222;
+}
+.mc-btn:active {
+  filter: brightness(0.85);
+  transform: translateY(1px);
+}
+.mc-btn.primary {
+  background-color: #444488;
+}
+.mc-btn.primary:hover {
+  background-color: #5555aa;
+}
+.mc-btn-row {
+  display: flex; gap: 5px; width: 100%; max-width: 360px;
+}
+.mc-btn-row .mc-btn { max-width: none; flex: 1; }
+
+/* ===== VERSION / COPYRIGHT ===== */
+.mc-version {
+  position: fixed; bottom: 10px; left: 12px;
+  font-family: 'MCFont', monospace;
+  font-size: clamp(6px, 1vw, 9px);
+  color: #cccccc;
+  text-shadow: 1px 1px 0 #333;
+  z-index: 21;
+}
+.mc-copy {
+  position: fixed; bottom: 10px; right: 12px;
+  font-family: 'MCFont', monospace;
+  font-size: clamp(6px, 1vw, 9px);
+  color: #cccccc;
+  text-shadow: 1px 1px 0 #333;
+  z-index: 21;
+}
+
+/* ===== OPTIONS SCREEN ===== */
+#options-screen {
+  position: fixed; inset: 0; z-index: 30; display: none;
+  font-family: 'MCFont', monospace;
+  flex-direction: column; align-items: center; justify-content: center;
+}
+#options-screen h2 {
+  font-size: clamp(10px, 2vw, 16px); color: #ffffff;
+  text-shadow: 2px 2px 0 #333;
+  margin-bottom: 20px;
+}
+.options-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 5px;
+  width: 100%; max-width: 400px; margin-bottom: 16px;
+}
+
+/* ===== HOW TO PLAY SCREEN ===== */
+#howto-screen {
+  position: fixed; inset: 0; z-index: 30; display: none;
+  font-family: 'MCFont', monospace;
+  flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px;
+}
+#howto-screen h2 {
+  font-size: clamp(10px, 2vw, 15px); color: #ffff55;
+  text-shadow: 2px 2px 0 #666600;
+  margin-bottom: 18px; text-align: center;
+}
+.controls-grid {
+  display: grid; grid-template-columns: auto 1fr; gap: 6px 20px;
+  margin-bottom: 20px; max-width: 440px; width: 100%;
+}
+.ctrl-key {
+  font-family: 'MCFont', monospace;
+  font-size: clamp(7px, 1.2vw, 10px); color: #ffff55;
+  text-shadow: 1px 1px 0 #666600;
+  white-space: nowrap;
+}
+.ctrl-desc {
+  font-family: 'MCFont', monospace;
+  font-size: clamp(7px, 1.2vw, 10px); color: #cccccc;
+  text-shadow: 1px 1px 0 #333;
+}
+.controls-section {
+  font-size: clamp(7px, 1.1vw, 9px); color: #aaaaaa;
+  text-shadow: 1px 1px 0 #333;
+  margin-bottom: 12px; max-width: 440px; line-height: 1.8;
+  text-align: center;
+}
+
+/* ===== PAUSE SCREEN ===== */
+#pause-screen {
+  position: fixed; inset: 0; z-index: 25;
+  display: none;
+  flex-direction: column; align-items: center; justify-content: center;
+  font-family: 'MCFont', monospace;
+}
+#pause-screen h2 {
+  font-size: clamp(12px, 2.5vw, 20px); color: #ffffff;
+  text-shadow: 2px 2px 0 #333;
+  margin-bottom: 24px;
+}
+
+/* ===== DIRT PANEL (shared bg for overlay screens) ===== */
+.dirt-panel {
+  background-color: rgba(0,0,0,0.65);
+  padding: 24px 32px; border-radius: 2px;
+  min-width: 300px; max-width: 460px; width: 92%;
+  display: flex; flex-direction: column; align-items: center;
+  border: 2px solid rgba(255,255,255,0.08);
+}
+
+/* ===== LOADING SCREEN ===== */
+#loading-screen {
+  position: fixed; inset: 0; z-index: 50;
+  background: #1a1a1a;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-family: 'MCFont', monospace;
+}
+#loading-screen .load-title {
+  font-size: clamp(16px, 3vw, 26px); color: #ffffff;
+  text-shadow: 2px 2px 0 #555;
+  margin-bottom: 32px; letter-spacing: 1px;
+}
+.load-bar-wrap {
+  width: 320px; height: 10px;
+  background: #222; border: 2px solid #555;
+  margin-bottom: 12px; position: relative;
+}
+.load-bar-fill {
+  height: 100%; background: #5588dd;
+  transition: width 0.18s linear;
+  width: 0%;
+}
+.load-status {
+  font-size: clamp(6px, 1vw, 9px); color: #aaaaaa;
+  text-shadow: 1px 1px 0 #333;
+  margin-bottom: 6px;
+}
+
+/* ===== HEALTH / HUNGER / XP BARS ===== */
+#hud {
+  position: fixed; inset: 0; z-index: 10;
+  pointer-events: none; display: none;
+  font-family: 'MCFont', monospace;
+}
+#crosshair {
+  position: absolute; left: 50%; top: 50%;
+  width: 19px; height: 19px;
+  transform: translate(-50%, -50%);
+}
+#crosshair::before, #crosshair::after {
+  content: ''; position: absolute; background: rgba(255,255,255,0.9);
+  box-shadow: 1px 1px 0 rgba(0,0,0,0.5);
+}
+#crosshair::before { left: 50%; top: 2px; width: 3px; height: 15px; transform: translateX(-50%); }
+#crosshair::after { top: 50%; left: 2px; height: 3px; width: 15px; transform: translateY(-50%); }
+
+/* Status bars area (bottom-left of hotbar) */
+#status-bars {
+  position: absolute; bottom: 88px;
+  left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; gap: 2px;
+  align-items: flex-start;
+  pointer-events: none;
+}
+.bar-row {
+  display: flex; gap: 1px;
+}
+.icon-heart, .icon-hunger {
+  width: 9px; height: 9px; image-rendering: pixelated; display: inline-block;
+}
+
+/* Pixel heart icon via canvas — drawn in JS */
+#health-bar, #hunger-bar {
+  display: flex; gap: 1px; align-items: center;
+}
+
+/* ===== HOTBAR — Minecraft style ===== */
+#hotbar {
+  position: absolute; bottom: 22px; left: 50%;
+  transform: translateX(-50%);
+  display: flex; gap: 0; padding: 2px;
+  background: rgba(0,0,0,0.6);
+  border: 2px solid rgba(255,255,255,0.25);
+  image-rendering: pixelated;
+}
+.slot {
+  width: 44px; height: 44px;
+  border: 1px solid rgba(255,255,255,0.18);
+  background-size: cover; background-color: rgba(0,0,0,0.45);
+  image-rendering: pixelated; position: relative;
+  box-sizing: border-box;
+}
+.slot.sel {
+  border: 2px solid #fff;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.6);
+  background-color: rgba(255,255,255,0.1);
+}
+.slot span {
+  position: absolute; top: 1px; left: 3px;
+  font-family: 'MCFont', monospace;
+  font-size: 8px; color: #fff;
+  text-shadow: 1px 1px 0 #000;
+  pointer-events: none;
+}
+
+/* ===== ITEM NAME ===== */
+#itemname {
+  position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%);
+  font-family: 'MCFont', monospace;
+  font-size: clamp(8px, 1.4vw, 11px);
+  color: #ffffa0; text-shadow: 1px 1px 0 #333;
+  opacity: 0; transition: opacity .25s; white-space: nowrap;
+}
+#itemname.show { opacity: 1; }
+
+/* ===== TOP HUD — Region & Clock ===== */
+#region {
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+  font-family: 'MCFont', monospace;
+  font-size: clamp(7px, 1.1vw, 10px);
+  color: #ffffff; text-shadow: 1px 1px 0 #333;
+  background: rgba(0,0,0,0.55); padding: 5px 14px;
+  border: 1px solid rgba(255,255,255,0.12);
+  white-space: nowrap;
+}
+#clock {
+  position: absolute; top: 12px; right: 14px;
+  font-family: 'MCFont', monospace;
+  font-size: clamp(7px, 1.1vw, 10px);
+  color: #ffffff; text-shadow: 1px 1px 0 #333;
+  background: rgba(0,0,0,0.55); padding: 5px 12px;
+  border: 1px solid rgba(255,255,255,0.12);
+}
+#coords {
+  position: absolute; top: 12px; left: 14px;
+  font-family: 'MCFont', monospace;
+  font-size: clamp(6px, 1vw, 9px);
+  color: #aaaaaa; text-shadow: 1px 1px 0 #000;
+  background: rgba(0,0,0,0.5); padding: 5px 12px;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+#music-label {
+  position: absolute; bottom: 14px; right: 14px;
+  font-family: 'MCFont', monospace;
+  font-size: clamp(6px, 1vw, 9px);
+  color: #aaaaaa; text-shadow: 1px 1px 0 #333;
+  background: rgba(0,0,0,0.5); padding: 4px 10px;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+
+/* ===== TOAST ===== */
+#toast {
+  position: absolute; top: 50px; left: 50%; transform: translateX(-50%);
+  font-family: 'MCFont', monospace;
+  font-size: clamp(7px, 1.2vw, 10px);
+  color: #ffffaa; text-shadow: 1px 1px 0 #333;
+  background: rgba(0,0,0,0.7); padding: 8px 18px;
+  border: 1px solid rgba(255,255,255,0.1);
+  max-width: 70%; text-align: center;
+  opacity: 0; transition: opacity 0.5s;
+}
+#toast.show { opacity: 1; }
+
+/* ===== WATER TINT ===== */
+#watertint {
+  position: fixed; inset: 0; z-index: 5; pointer-events: none;
+  background: rgba(30, 90, 180, 0.38); display: none;
+}
+
+/* ===== CHAT AREA (Nepal flavour messages) ===== */
+#chatbox {
+  position: absolute; bottom: 80px; left: 10px;
+  font-family: 'MCFont', monospace;
+  font-size: clamp(7px, 1.1vw, 9px);
+  color: #ffffff; text-shadow: 1px 1px 0 #000;
+  pointer-events: none;
+  display: flex; flex-direction: column; gap: 1px;
+}
+.chat-line {
+  background: rgba(0,0,0,0.55); padding: 2px 6px;
+  opacity: 0; transition: opacity 0.4s;
+  max-width: 380px; word-break: break-word;
+}
+.chat-line.show { opacity: 1; }
 </style>
 </head>
 <body>
 
-<div id="overlay">
-  <div class="card">
-    <svg width="120" height="52" viewBox="0 0 120 52" style="margin-bottom:10px">
-      <path d="M4 48 L34 10 L54 34 L44 48 Z" fill="#7f95c9"/>
-      <path d="M34 10 L42 20 L34 26 L26 20 Z" fill="#eef3ff"/>
-      <path d="M40 48 L74 4 L112 48 Z" fill="#9db3e0"/>
-      <path d="M74 4 L83 16 L74 22 L65 16 Z" fill="#ffffff"/>
-    </svg>
-    <h1>हिमालक्राफ्ट · HimalCraft</h1>
-    <p class="sub">A voxel journey through the hills, lakes and Himals of Nepal</p>
-    <div class="controls">
-      <div><b>W A S D</b> — move</div>
-      <div><b>Space</b> — jump / swim</div>
-      <div><b>Shift</b> — sprint</div>
-      <div><b>C / Ctrl</b> — sneak</div>
-      <div><b>Left click / hold</b> — break</div>
-      <div><b>Right click / hold</b> — place</div>
-      <div><b>1–9 / wheel</b> — select block</div>
-      <div><b>M</b> — music on/off</div>
+<!-- ===== LOADING SCREEN ===== -->
+<div id="loading-screen">
+  <div class="load-title">HimalCraft</div>
+  <div class="load-bar-wrap"><div class="load-bar-fill" id="load-fill"></div></div>
+  <div class="load-status" id="load-status">Building terrain...</div>
+</div>
+
+<!-- ===== PANORAMA BACKGROUND ===== -->
+<div id="panorama">
+  <div class="mtn"></div>
+  <div class="mtn2"></div>
+  <div class="ground"></div>
+</div>
+<div id="menu-bg"></div>
+
+<!-- ===== MAIN MENU ===== -->
+<div id="menu">
+  <div class="mc-title">
+    <span class="logo-text">HimalCraft</span>
+    <span class="logo-sub">हिमालक्राफ्ट &nbsp;·&nbsp; Nepal Edition</span>
+    <span class="edition-badge">Java Edition v1.0</span>
+  </div>
+  <div class="mc-splash" id="splash-text">Namaste from Nepal!</div>
+  <div class="mc-btn-group">
+    <button class="mc-btn primary" id="btn-singleplayer">Singleplayer</button>
+    <div class="mc-btn-row">
+      <button class="mc-btn" id="btn-howto">How to Play</button>
+      <button class="mc-btn" id="btn-options">Options...</button>
     </div>
-    <div class="play">नमस्ते! Click to Play</div>
-    <p class="hint">Explore Sagarmatha highlands, terraced Pokhara hills, Phewa lakeside, Mustang badlands and Chitwan jungle. Find the stupa and the village house at spawn. Press Esc to pause.</p>
+    <div class="mc-btn-row">
+      <button class="mc-btn" id="btn-credits" style="max-width:none;flex:1">About</button>
+    </div>
   </div>
 </div>
 
+<div class="mc-version">HimalCraft Nepal Edition</div>
+<div class="mc-copy">Fable 5 &copy; 2024</div>
+
+<!-- ===== HOW TO PLAY SCREEN ===== -->
+<div id="howto-screen">
+  <div class="dirt-panel" style="max-width:480px">
+    <h2>Controls</h2>
+    <div class="controls-grid">
+      <div class="ctrl-key">W A S D</div><div class="ctrl-desc">Move around</div>
+      <div class="ctrl-key">Space</div><div class="ctrl-desc">Jump / swim up</div>
+      <div class="ctrl-key">Shift</div><div class="ctrl-desc">Sprint</div>
+      <div class="ctrl-key">C / Ctrl</div><div class="ctrl-desc">Sneak</div>
+      <div class="ctrl-key">Left click</div><div class="ctrl-desc">Break block</div>
+      <div class="ctrl-key">Right click</div><div class="ctrl-desc">Place block</div>
+      <div class="ctrl-key">1 – 9</div><div class="ctrl-desc">Select hotbar slot</div>
+      <div class="ctrl-key">Scroll</div><div class="ctrl-desc">Cycle hotbar</div>
+      <div class="ctrl-key">M</div><div class="ctrl-desc">Toggle music</div>
+      <div class="ctrl-key">Esc</div><div class="ctrl-desc">Pause / menu</div>
+    </div>
+    <div class="controls-section">
+      Explore Sagarmatha Highlands, Pokhara Valley,<br>
+      Phewa Lakeside, Mustang Badlands and Chitwan Jungle.<br>
+      Find the Stupa and the Newari house near spawn.
+    </div>
+    <button class="mc-btn" id="btn-howto-back" style="max-width:200px">Back</button>
+  </div>
+</div>
+
+<!-- ===== OPTIONS SCREEN ===== -->
+<div id="options-screen">
+  <div class="dirt-panel">
+    <h2>Options</h2>
+    <div class="options-grid">
+      <button class="mc-btn" id="opt-music">Music: ON</button>
+      <button class="mc-btn" id="opt-fov">FOV: Normal</button>
+      <button class="mc-btn" id="opt-render">Render: 4 chunks</button>
+      <button class="mc-btn" id="opt-fog">Fog: ON</button>
+    </div>
+    <button class="mc-btn" id="btn-options-back" style="max-width:200px">Done</button>
+  </div>
+</div>
+
+<!-- ===== ABOUT SCREEN ===== -->
+<div id="credits-screen" style="position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;font-family:'MCFont',monospace;">
+  <div class="dirt-panel" style="max-width:420px;text-align:center">
+    <div style="font-size:clamp(10px,2vw,16px);color:#ffff55;text-shadow:2px 2px 0 #666600;margin-bottom:16px">About HimalCraft</div>
+    <div style="font-size:clamp(7px,1.1vw,9px);color:#cccccc;text-shadow:1px 1px 0 #333;line-height:2;margin-bottom:20px">
+      A voxel journey through Nepal's landscapes.<br>
+      Sagarmatha &bull; Pokhara &bull; Chitwan &bull; Mustang<br><br>
+      Built with Three.js<br>
+      Music: generative bansuri &amp; madal<br>
+      Made with love for Nepal<br><br>
+      <span style="color:#55ffff">Created by Fable 5</span>
+    </div>
+    <button class="mc-btn" id="btn-credits-back" style="max-width:200px">Back</button>
+  </div>
+</div>
+
+<!-- ===== PAUSE SCREEN ===== -->
+<div id="pause-screen">
+  <div class="dirt-panel">
+    <h2>Game Paused</h2>
+    <div class="mc-btn-group">
+      <button class="mc-btn primary" id="btn-resume">Back to Game</button>
+      <button class="mc-btn" id="btn-pause-howto">How to Play</button>
+      <button class="mc-btn" id="btn-pause-options">Options...</button>
+      <button class="mc-btn" id="btn-mainmenu">Save &amp; Quit to Title</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== WATER TINT ===== -->
 <div id="watertint"></div>
 
+<!-- ===== IN-GAME HUD ===== -->
 <div id="hud">
   <div id="crosshair"></div>
   <div id="region"></div>
   <div id="clock"></div>
   <div id="coords"></div>
+
+  <!-- Health + hunger bars -->
+  <div id="status-bars">
+    <canvas id="health-bar" width="182" height="10" style="image-rendering:pixelated"></canvas>
+    <canvas id="hunger-bar" width="182" height="10" style="image-rendering:pixelated"></canvas>
+  </div>
+
   <div id="itemname"></div>
   <div id="toast"></div>
+  <div id="chatbox"></div>
   <div id="hotbar"></div>
-  <div id="music"></div>
+  <div id="music-label"></div>
 </div>
 
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
 <script type="module" src="js/main.js"></script>
+
+<script>
+// ===== SPLASH TEXTS =====
+const SPLASHES = [
+  'Namaste from Nepal!', 'Dal bhat power, 24 hour!', 'Everest not included!',
+  'Prayer flags sold separately!', 'Now with 100% more yaks!',
+  'Sagarmatha above, valley below!', 'Built in Kathmandu, played everywhere!',
+  'Rhododendrons in bloom!', 'Listen to the madal!', 'Chitwan tigers roam nearby!',
+  'Pokhara sunsets are real!', 'The Himals never sleep!', 'Phewa tal glistens!',
+  'Come for the momos, stay for the views!', 'Bhaktapur bricks included!',
+];
+document.getElementById('splash-text').textContent =
+  SPLASHES[Math.floor(Math.random() * SPLASHES.length)];
+
+// ===== SCREEN NAVIGATION =====
+const screens = {
+  menu: document.getElementById('menu'),
+  howto: document.getElementById('howto-screen'),
+  options: document.getElementById('options-screen'),
+  credits: document.getElementById('credits-screen'),
+  pause: document.getElementById('pause-screen'),
+};
+function showScreen(name) {
+  for (const [k, el] of Object.entries(screens)) {
+    el.style.display = k === name ? 'flex' : 'none';
+  }
+  const bg = document.getElementById('menu-bg');
+  const pan = document.getElementById('panorama');
+  bg.style.display = (name && name !== 'pause') ? 'block' : 'none';
+  pan.style.display = (name && name !== 'pause') ? 'block' : 'none';
+}
+showScreen('menu');
+
+document.getElementById('btn-howto').onclick = () => showScreen('howto');
+document.getElementById('btn-howto-back').onclick = () => showScreen('menu');
+document.getElementById('btn-options').onclick = () => showScreen('options');
+document.getElementById('btn-options-back').onclick = () => showScreen('menu');
+document.getElementById('btn-credits').onclick = () => showScreen('credits');
+document.getElementById('btn-credits-back').onclick = () => showScreen('menu');
+
+// Pause screen navigation
+document.getElementById('btn-pause-howto').onclick = () => showScreen('howto');
+document.getElementById('btn-pause-options').onclick = () => showScreen('options');
+document.getElementById('btn-mainmenu').onclick = () => {
+  // Release pointer lock and show main menu
+  document.exitPointerLock();
+};
+document.getElementById('btn-resume').onclick = () => {
+  showScreen(null);
+  const canvas = document.querySelector('canvas');
+  if (canvas) canvas.requestPointerLock();
+};
+
+// Expose showScreen and showPause globally for main.js
+window._showScreen = showScreen;
+window._screens = screens;
+
+// ===== OPTIONS STATE =====
+let optMusic = true, optFOV = 0, optRender = 1, optFog = true;
+const FOVS = ['Quake Pro (110)', 'Normal (74)', 'Narrow (60)'];
+const RENDERS = ['2 chunks', '4 chunks', '6 chunks', '8 chunks'];
+function updateOptLabels() {
+  document.getElementById('opt-music').textContent = 'Music: ' + (optMusic ? 'ON' : 'OFF');
+  document.getElementById('opt-fov').textContent = 'FOV: ' + FOVS[optFOV].split('(')[0].trim();
+  document.getElementById('opt-render').textContent = 'Render: ' + RENDERS[optRender];
+  document.getElementById('opt-fog').textContent = 'Fog: ' + (optFog ? 'ON' : 'OFF');
+}
+updateOptLabels();
+document.getElementById('opt-music').onclick = () => { optMusic = !optMusic; updateOptLabels(); if (window._audioToggle) window._audioToggle(optMusic); };
+document.getElementById('opt-fov').onclick = () => { optFOV = (optFOV + 1) % FOVS.length; updateOptLabels(); if (window._setFOV) window._setFOV([110, 74, 60][optFOV]); };
+document.getElementById('opt-render').onclick = () => { optRender = (optRender + 1) % RENDERS.length; updateOptLabels(); if (window._setRender) window._setRender([2, 4, 6, 8][optRender]); };
+document.getElementById('opt-fog').onclick = () => { optFog = !optFog; updateOptLabels(); if (window._setFog) window._setFog(optFog); };
+
+// ===== SINGLEPLAYER → triggers game start via main.js =====
+document.getElementById('btn-singleplayer').onclick = () => {
+  if (window._startGame) window._startGame();
+};
+</script>
 </body>
 </html>
